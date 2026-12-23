@@ -15,6 +15,12 @@ public class HeadInterceptor implements Interceptor {
     @Override
     public Response intercept(Chain chain) throws IOException {
         HttpUrl url = chain.request().url();
+        // GitHub 强制 https：baseUrl 拼的是 http://，会被 307 重定向到 https，
+        // 而 OkHttp 重定向时会丢弃 Authorization 头，导致认证失效。这里直接改 scheme 绕开重定向。
+        if(url.host() != null && url.host().contains("github.com") && "http".equals(url.scheme())){
+            HttpUrl httpsUrl = url.newBuilder().scheme("https").build();
+            return chain.proceed(chain.request().newBuilder().url(httpsUrl).build());
+        }
         if(url.encodedPath().contains("/cas/mobile/logon") /*|| url.encodedPath().contains("/cas/logout")*/){
             return chain.proceed(chain.request());
         }
